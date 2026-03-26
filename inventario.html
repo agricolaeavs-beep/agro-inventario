@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgroInventario — Control de Movimientos</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Syne:wght@400;500;600;700&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap');
+
+  :root {
+    --green: #2D6A4F;
+    --green-light: #52B788;
+    --green-pale: #D8F3DC;
+    --green-dark: #1B4332;
+    --amber: #E9C46A;
+    --amber-dark: #F4A261;
+    --red: #E63946;
+    --red-pale: #FFE8E8;
+    --blue: #219EBC;
+    --blue-pale: #E0F4FD;
+    --gray-50: #F8F9FA;
+    --gray-100: #F1F3F4;
+    --gray-200: #E8EAED;
+    --gray-300: #DADCE0;
+    --gray-500: #9AA0A6;
+    --gray-700: #5F6368;
+    --gray-900: #202124;
+    --bg: #F4F6F0;
+    --surface: #FFFFFF;
+    --border: #E0E4DC;
+    --text: #1C2B1E;
+    --text-muted: #5C6B5E;
+    --font-display: 'Syne', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  #root { display: flex; min-height: 100vh; }
+
+  /* Sidebar */
+  .sidebar {
+    width: 240px;
+    min-width: 240px;
+    background: var(--green-dark);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 100;
+    overflow-y: auto;
+  }
+
+  .sidebar-logo {
+    padding: 28px 20px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+
+  .sidebar-logo h1 {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--green-pale);
+    letter-spacing: -0.5px;
+  }
+
+  .sidebar-logo p {
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+    margin-top: 2px;
+    font-family: var(--font-mono);
+    letter-spacing: 0.5px;
+  }
+
+  .sidebar-section {
+    padding: 16px 0 8px;
+  }
+
+  .sidebar-section-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.35);
+    padding: 0 20px 8px;
+    font-family: var(--font-mono);
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    cursor: pointer;
+    color: rgba(255,255,255,0.7);
+    font-size: 13.5px;
+    font-weight: 400;
+    transition: all 0.15s;
+    border-left: 3px solid transparent;
+  }
+
+  .nav-item:hover { background: rgba(255,255,255,0.06); color: #fff; }
+  .nav-item.active {
+    background: rgba(82, 183, 136, 0.2);
+    color: var(--green-light);
+    border-left-color: var(--green-light);
+    font-weight: 500;
+  }
+
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+  /* Main content */
+  .main {
+    margin-left: 240px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  .topbar h2 {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .page-content {
+    padding: 28px 32px;
+    flex: 1;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  .card-header {
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .card-header h3 {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .card-body { padding: 20px; }
+
+  /* Forms */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .form-grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+  }
+
+  .form-col-full { grid-column: 1 / -1; }
+
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+
+  .form-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 0.3px;
+  }
+
+  .form-control {
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--gray-300);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: 13.5px;
+    color: var(--text);
+    background: var(--surface);
+    transition: border-color 0.15s, box-shadow 0.15s;
+    outline: none;
+  }
+
+  .form-control:focus {
+    border-color: var(--green-light);
+    box-shadow: 0 0 0 3px rgba(82, 183, 136, 0.15);
+  }
+
+  select.form-control { cursor: pointer; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235C6B5E' stroke-width='2'%3E%3Cpolyline points='6,9 12,15 18,9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 32px;
+  }
+
+  textarea.form-control {
+    height: auto;
+    padding: 10px 12px;
+    resize: vertical;
+  }
+
+  /* Buttons */
+  .btn {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background: var(--green);
+    color: #fff;
+    border-color: var(--green);
+  }
+  .btn-primary:hover { background: var(--green-dark); }
+
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--gray-300);
+  }
+  .btn-secondary:hover { background: var(--gray-50); }
+
+  .btn-danger {
+    background: var(--red-pale);
+    color: var(--red);
+    border-color: #FFBCBC;
+  }
+  .btn-danger:hover { background: #FFD0D0; }
+
+  .btn-sm { height: 30px; padding: 0 12px; font-size: 12px; }
+
+  .btn-icon { width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 2px solid var(--border);
+    margin-bottom: 24px;
+  }
+
+  .tab {
+    padding: 10px 18px;
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    transition: all 0.15s;
+  }
+
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    background: var(--gray-50);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--gray-100);
+    font-size: 13px;
+    color: var(--text);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--gray-50); }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 500;
+    font-family: var(--font-mono);
+  }
+
+  .badge-green { background: var(--green-pale); color: var(--green-dark); }
+  .badge-amber { background: #FFF3CD; color: #856404; }
+  .badge-red { background: var(--red-pale); color: var(--red); }
+  .badge-blue { background: var(--blue-pale); color: #0D6EFD; }
+  .badge-gray { background: var(--gray-100); color: var(--gray-700); }
+
+  /* Product rows */
+  .product-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr auto;
+    gap: 10px;
+    align-items: center;
+    padding: 10px;
+    background: var(--gray-50);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+
+  .product-row-5 {
+    grid-template-columns: 2fr 1fr 1fr 1fr auto;
+  }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .modal {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-md);
+    width: 100%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .modal-header {
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .modal-header h3 { font-family: var(--font-display); font-size: 15px; font-weight: 600; }
+  .modal-body { padding: 20px; }
+  .modal-footer { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* Stats row */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+
+  .stat-card .stat-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 500;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+
+  .stat-card .stat-value {
+    font-size: 24px;
+    font-weight: 600;
+    font-family: var(--font-display);
+    color: var(--text);
+    margin-top: 4px;
+  }
+
+  .stat-card .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Utility */
+  .flex { display: flex; }
+  .flex-center { display: flex; align-items: center; }
+  .gap-8 { gap: 8px; }
+  .gap-12 { gap: 12px; }
+  .mb-16 { margin-bottom: 16px; }
+  .mb-24 { margin-bottom: 24px; }
+  .text-muted { color: var(--text-muted); }
+  .text-sm { font-size: 12px; }
+  .text-mono { font-family: var(--font-mono); }
+  .fw-500 { font-weight: 500; }
+  .ml-auto { margin-left: auto; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+  .section-title {
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 12px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--text-muted);
+  }
+  .empty-state .empty-icon { font-size: 36px; margin-bottom: 12px; }
+  .empty-state p { font-size: 13px; }
+
+  .alert {
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+  .alert-success { background: var(--green-pale); color: var(--green-dark); border: 1px solid #B7E4C7; }
+  .alert-error { background: var(--red-pale); color: var(--red); border: 1px solid #FFBCBC; }
+
+  .checkbox-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .checkbox-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid var(--gray-300);
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 12.5px;
+    transition: all 0.15s;
+    user-select: none;
+  }
+
+  .checkbox-pill.selected {
+    background: var(--green-pale);
+    border-color: var(--green-light);
+    color: var(--green-dark);
+    font-weight: 500;
+  }
+
+  .stock-bar-wrap { background: var(--gray-200); border-radius: 4px; height: 6px; overflow: hidden; }
+  .stock-bar { height: 100%; border-radius: 4px; background: var(--green-light); }
+  .stock-bar.low { background: var(--amber-dark); }
+  .stock-bar.empty { background: var(--red); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useMemo } = React;
+
+// ─── INITIAL DATA ─────────────────────────────────────────────────────────────
+const BODEGAS = ['Bodega Temuco', 'Bodega Osorno', 'Bodega Proveedor'];
+
+const initState = () => {
+  const saved = localStorage.getItem('agroInventario_v2');
+  if (saved) {
+    try { return JSON.parse(saved); } catch(e) {}
+  }
+  return {
+    productos: [
+      { id: 'P001', nombre: 'Herbicida Glifosato 48%', unidad: 'Lt', categoria: 'Fitosanitario' },
+      { id: 'P002', nombre: 'Fertilizante NPK 15-15-15', unidad: 'Kg', categoria: 'Fertilizante' },
+      { id: 'P003', nombre: 'Fungicida Mancozeb', unidad: 'Kg', categoria: 'Fitosanitario' },
+      { id: 'P004', nombre: 'Semilla Trigo Pandora', unidad: 'Kg', categoria: 'Semilla' },
+      { id: 'P005', nombre: 'Semilla Lupino Rumbo', unidad: 'Kg', categoria: 'Semilla' },
+    ],
+    proveedores: [
+      { id: 'V001', nombre: 'Anasac Chile' },
+      { id: 'V002', nombre: 'Basf Chile' },
+      { id: 'V003', nombre: 'Dow AgroSciences' },
+      { id: 'V004', nombre: 'Bayer CropScience' },
+    ],
+    clientes: [
+      { id: 'C001', nombre: 'Agrícola San Pedro' },
+      { id: 'C002', nombre: 'Comercial Campos Sur' },
+    ],
+    trabajadores: [
+      { id: 'W001', nombre: 'Juan Pérez' },
+      { id: 'W002', nombre: 'Carlos Muñoz' },
+      { id: 'W003', nombre: 'Pedro Soto' },
+    ],
+    prestadores: [
+      { id: 'PS001', nombre: 'Maquinaria Austral SpA' },
+      { id: 'PS002', nombre: 'Servicios Agrícolas del Sur' },
+    ],
+    potreros: [
+      { id: 'PT001', nombre: 'Potrero Norte' },
+      { id: 'PT002', nombre: 'Potrero Sur' },
+      { id: 'PT003', nombre: 'El Rincón' },
+      { id: 'PT004', nombre: 'La Cañada' },
+    ],
+    labores: [
+      'Abonar','Aporcar','Barbecho Químico','Cosechar','Desmalezar',
+      'Incorporar','Preparación de Suelo','Rodonar','Sembrar'
+    ],
+    temporadas: ['2023-2024','2024-2025','2025-2026','2026-2027'],
+    ingresos: [],
+    egresos: [],
+    nextSerial: 1,
+  };
+};
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+const genId = () => Date.now().toString(36) + Math.random().toString(36).substr(2,5);
+const today = () => new Date().toISOString().slice(0,10);
+const fmt = (n) => Number(n || 0).toLocaleString('es-CL');
+const fmtCLP = (n) => '$' + Number(n || 0).toLocaleString('es-CL');
+
+function serialTraslado(date, serial) {
+  const d = new Date(date + 'T12:00:00');
+  const y = d.getFullYear().toString().slice(-2);
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  return `TRK-${y}${m}${day}-${String(serial).padStart(4,'0')}`;
+}
+
+// ─── STOCK ENGINE ─────────────────────────────────────────────────────────────
+function calcStock(state) {
+  const stock = {}; // { productoId: { bodega: qty } }
+  state.productos.forEach(p => { stock[p.id] = {}; BODEGAS.forEach(b => { stock[p.id][b] = 0; }); });
+  
+  state.ingresos.forEach(mov => {
+    mov.productos.forEach(item => {
+      if (!stock[item.productoId]) return;
+      const b = mov.bodegaDestino;
+      stock[item.productoId][b] = (stock[item.productoId][b] || 0) + Number(item.cantidad);
+    });
+  });
+
+  state.egresos.forEach(mov => {
+    mov.productos.forEach(item => {
+      if (!stock[item.productoId]) return;
+      const b = mov.bodegaOrigen || mov.bodega;
+      if (!b) return;
+      stock[item.productoId][b] = (stock[item.productoId][b] || 0) - Number(item.cantidad);
+      if (mov.tipo === 'Traslado' && mov.bodegaDestino) {
+        stock[item.productoId][mov.bodegaDestino] = (stock[item.productoId][mov.bodegaDestino] || 0) + Number(item.cantidad);
+      }
+    });
+  });
+
+  return stock;
+}
+
+// ─── MODALS ───────────────────────────────────────────────────────────────────
+function Modal({ title, onClose, children, footer }) {
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <div className="modal-header">
+          <h3>{title}</h3>
+          <button className="btn btn-secondary btn-sm btn-icon" onClick={onClose}>✕</button>
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-footer">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+function QuickAdd({ label, onAdd }) {
+  const [val, setVal] = useState('');
+  return (
+    <div className="flex gap-8" style={{marginTop:8}}>
+      <input className="form-control" style={{flex:1}} value={val} onChange={e=>setVal(e.target.value)}
+        placeholder={`Nuevo ${label}...`} onKeyDown={e=>{ if(e.key==='Enter' && val.trim()){onAdd(val.trim());setVal('');} }} />
+      <button className="btn btn-primary btn-sm" onClick={()=>{ if(val.trim()){onAdd(val.trim());setVal('');} }}>+ Agregar</button>
+    </div>
+  );
+}
+
+// ─── PRODUCT SELECTOR ─────────────────────────────────────────────────────────
+function ProductoSelector({ productos, items, onChange, showPrecio=true, showHectareas=false }) {
+  const addItem = () => onChange([...items, { id: genId(), productoId: '', cantidad: '', precio: '', hectareas: '' }]);
+  const removeItem = (id) => onChange(items.filter(i => i.id !== id));
+  const updateItem = (id, field, val) => onChange(items.map(i => i.id===id ? {...i, [field]: val} : i));
+
+  return (
+    <div>
+      {items.map(item => (
+        <div key={item.id} className={`product-row ${showPrecio && showHectareas ? 'product-row-5' : ''}`}>
+          <div className="form-group" style={{marginBottom:0}}>
+            <select className="form-control" value={item.productoId} onChange={e=>updateItem(item.id,'productoId',e.target.value)}>
+              <option value="">— Seleccionar producto —</option>
+              {productos.map(p=><option key={p.id} value={p.id}>{p.nombre} ({p.unidad})</option>)}
+            </select>
+          </div>
+          <div className="form-group" style={{marginBottom:0}}>
+            <input className="form-control" type="number" min="0" step="0.01" placeholder="Cantidad" value={item.cantidad} onChange={e=>updateItem(item.id,'cantidad',e.target.value)} />
+          </div>
+          {showPrecio && <div className="form-group" style={{marginBottom:0}}>
+            <input className="form-control" type="number" min="0" placeholder="P. unitario ($)" value={item.precio} onChange={e=>updateItem(item.id,'precio',e.target.value)} />
+          </div>}
+          {showHectareas && <div className="form-group" style={{marginBottom:0}}>
+            <input className="form-control" type="number" min="0" placeholder="Hectáreas" value={item.hectareas} onChange={e=>updateItem(item.id,'hectareas',e.target.value)} />
+          </div>}
+          <button className="btn btn-danger btn-sm btn-icon" onClick={()=>removeItem(item.id)}>✕</button>
+        </div>
+      ))}
+      <button className="btn btn-secondary btn-sm" onClick={addItem} style={{marginTop:4}}>+ Agregar producto</button>
+    </div>
+  );
+}
+
+// ─── INGRESO FORM ─────────────────────────────────────────────────────────────
+function IngresoForm({ state, dispatch }) {
+  const [tipo, setTipo] = useState('Compra');
+  const [fecha, setFecha] = useState(today());
+  const [proveedor, setProveedor] = useState('');
+  const [bodegaOrigen, setBodegaOrigen] = useState('');
+  const [bodegaDestino, setBodegaDestino] = useState('');
+  const [factura, setFactura] = useState('');
+  const [productItems, setProductItems] = useState([{ id: genId(), productoId: '', cantidad: '', precio: '' }]);
+  const [showProvModal, setShowProvModal] = useState(false);
+  const [newProvNombre, setNewProvNombre] = useState('');
+  const [alert, setAlert] = useState(null);
+
+  const save = () => {
+    if (!fecha || !bodegaDestino) { setAlert({type:'error',msg:'Fecha y bodega destino son obligatorios'}); return; }
+    if (tipo==='Compra' && !proveedor) { setAlert({type:'error',msg:'Seleccione un proveedor'}); return; }
+    if (tipo==='Traslado' && !bodegaOrigen) { setAlert({type:'error',msg:'Seleccione bodega de origen'}); return; }
+    const prods = productItems.filter(i=>i.productoId && i.cantidad);
+    if (!prods.length) { setAlert({type:'error',msg:'Ingrese al menos un producto con cantidad'}); return; }
+
+    const serial = tipo==='Traslado' ? serialTraslado(fecha, state.nextSerial) : null;
+    dispatch({ type:'ADD_INGRESO', payload:{
+      id: genId(), tipo, fecha, proveedor, bodegaOrigen, bodegaDestino, factura,
+      productos: prods, serial, createdAt: new Date().toISOString()
+    }});
+    setAlert({type:'success',msg:`Ingreso registrado exitosamente${serial ? ` — ${serial}` : ''}`});
+    setProductItems([{ id: genId(), productoId: '', cantidad: '', precio: '' }]);
+    setFactura(''); setProveedor(''); setBodegaOrigen(''); setBodegaDestino('');
+  };
+
+  return (
+    <div>
+      {alert && <div className={`alert alert-${alert.type}`}>{alert.msg}</div>}
+
+      <div className="form-grid mb-16">
+        <div className="form-group">
+          <label className="form-label">Tipo de movimiento</label>
+          <select className="form-control" value={tipo} onChange={e=>setTipo(e.target.value)}>
+            <option>Compra</option>
+            <option>Traslado</option>
+          </select>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Fecha</label>
+          <input className="form-control" type="date" value={fecha} onChange={e=>setFecha(e.target.value)} />
+        </div>
+        <div className="form-group">
+          <label className="form-label">Bodega destino</label>
+          <select className="form-control" value={bodegaDestino} onChange={e=>setBodegaDestino(e.target.value)}>
+            <option value="">— Seleccionar —</option>
+            {BODEGAS.map(b=><option key={b}>{b}</option>)}
+          </select>
+        </div>
+        {tipo==='Compra' ? (
+          <div className="form-group">
+            <label className="form-label">Proveedor</label>
+            <div className="flex gap-8">
+              <select className="form-control" style={{flex:1}} value={proveedor} onChange={e=>setProveedor(e.target.value)}>
+                <option value="">— Seleccionar —</option>
+                {state.proveedores.map(p=><option key={p.id} value={p.id}>{p.nombre}</option>)}
+              </select>
+              <button className="btn btn-secondary btn-sm" onClick={()=>setShowProvModal(true)}>+ Nuevo</button>
+            </div>
+          </div>
+        ) : (
+          <div className="form-group">
+            <label className="form-label">Bodega origen</label>
+            <select className="form-control" value={bodegaOrigen} onChange={e=>setBodegaOrigen(e.target.value)}>
+              <option value="">— Seleccionar —</option>
+              {BODEGAS.map(b=><option key={b}>{b}</option>)}
+            </select>
+          </div>
+        )}
+        {tipo==='Compra' ? (
+          <div className="form-group">
+            <label className="form-label">N° Factura</label>
+            <input className="form-control" placeholder="Ej: 001234" value={factura} onChange={e=>setFactura(e.target.value)} />
+          </div>
+        ) : (
+          <div className="form-group">
+            <label className="form-label">N° Correlativo (auto)</label>
+            <input className="form-control" readOnly value={serialTraslado(fecha, state.nextSerial)}
+              style={{background:state.gray50, color:'var(--text-muted)', fontFamily:'var(--font-mono)', fontSize:12}} />
+          </div>
+        )}
+      </div>
+
+      <hr className="divider" />
+      <p className="section-title">Productos</p>
+      <ProductoSelector productos={state.productos} items={productItems} onChange={setProductItems} showPrecio={true} />
+
+      <div style={{marginTop:20, display:'flex', justifyContent:'flex-end', gap:8}}>
+        <button className="btn btn-primary" onClick={save}>Registrar ingreso</button>
+      </div>
+
+      {showProvModal && (
+        <Modal title="Nuevo proveedor" onClose={()=>setShowProvModal(false)}
+          footer={<>
+            <button className="btn btn-secondary btn-sm" onClick={()=>setShowProvModal(false)}>Cancelar</button>
+            <button className="btn btn-primary btn-sm" onClick={()=>{
+              if (newProvNombre.trim()) {
+                const id = 'V' + genId();
+                dispatch({type:'ADD_PROVEEDOR', payload:{id, nombre:newProvNombre.trim()}});
+                setProveedor(id);
+                setNewProvNombre('');
+                setShowProvModal(false);
+              }
+            }}>Guardar</button>
+          </>}>
+          <div className="form-group">
+            <label className="form-label">Nombre del proveedor</label>
+            <input className="form-control" value={newProvNombre} onChange={e=>setNewProvNombre(e.target.value)} autoFocus />
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ─── EGRESO FORM ─────────────────────────────────────────────────────────────
+function EgresoForm({ state, dispatch }) {
+  const [tipoEgreso, setTipoEgreso] = useState('Gastos');
+  const [fecha, setFecha] = useState(today());
+  const [bodega, setBodega] = useState('');
+  const [bodegaOrigen, setBodegaOrigen] = useState('');
+  const [bodegaDestino, setBodegaDestino] = useState('');
+  const [cliente, setCliente] = useState('');
+  const [comentarios, setComentarios] = useState('');
+  const [temporada, setTemporada] = useState('');
+  const [labor, setLabor] = useState('');
+  const [ejecutanteTipo, setEjecutanteTipo] = useState('Trabajo Interno');
+  const [ejecutante, setEjecutante] = useState('');
+  const [costoPorHa, setCostoPorHa] = useState('');
+  const [potreros, setPotreros] = useState([]);
+  const [productItems, setProductItems] = useState([{ id: genId(), productoId: '', cantidad: '', precio: '', hectareas: '' }]);
+  const [alert, setAlert] = useState(null);
+  const [modals, setModals] = useState({});
+  const [newValues, setNewValues] = useState({});
+
+  const openModal = (k) => setModals(m=>({...m,[k]:true}));
+  const closeModal = (k) => setModals(m=>({...m,[k]:false}));
+
+  const togglePotrero = (id) => setPotreros(p => p.includes(id) ? p.filter(x=>x!==id) : [...p, id]);
+
+  const save = () => {
+    const prods = productItems.filter(i=>i.productoId && i.cantidad);
+    if (!fecha) { setAlert({type:'error',msg:'Ingrese la fecha'}); return; }
+    if (!prods.length) { setAlert({type:'error',msg:'Ingrese al menos un producto'}); return; }
+    if (tipoEgreso==='Gastos' && !labor) { setAlert({type:'error',msg:'Seleccione una labor'}); return; }
+    if (tipoEgreso==='Gastos' && !potreros.length) { setAlert({type:'error',msg:'Seleccione al menos un potrero'}); return; }
+    if ((tipoEgreso==='Mermas'||tipoEgreso==='Ventas') && !bodega) { setAlert({type:'error',msg:'Seleccione bodega'}); return; }
+    if (tipoEgreso==='Traslado' && (!bodegaOrigen||!bodegaDestino)) { setAlert({type:'error',msg:'Seleccione bodegas origen y destino'}); return; }
+
+    dispatch({ type:'ADD_EGRESO', payload:{
+      id: genId(), tipo: tipoEgreso, fecha,
+      bodega: bodega || bodegaOrigen,
+      bodegaOrigen: bodegaOrigen || bodega,
+      bodegaDestino,
+      cliente, comentarios, temporada,
+      labor, ejecutanteTipo, ejecutante, costoPorHa,
+      potreros, productos: prods, createdAt: new Date().toISOString()
+    }});
+    setAlert({type:'success',msg:'Egreso registrado exitosamente'});
+    setProductItems([{ id: genId(), productoId: '', cantidad: '', precio: '', hectareas: '' }]);
+    setComentarios(''); setPotreros([]); setLabor(''); setEjecutante('');
+    setBodega(''); setBodegaOrigen(''); setBodegaDestino(''); setCliente('');
+  };
+
+  const listEjecutantes = ejecutanteTipo === 'Trabajo Interno' ? state.trabajadores : state.prestadores;
+  const dispatchKey = ejecutanteTipo === 'Trabajo Interno' ? 'ADD_TRABAJADOR' : 'ADD_PRESTADOR';
+
+  return (
+    <div>
+      {alert && <div className={`alert alert-${alert.type}`}>{alert.msg}</div>}
+
+      <div className="form-grid mb-16">
+        <div className="form-group">
+          <label className="form-label">Tipo de egreso</label>
+          <select className="form-control" value={tipoEgreso} onChange={e=>{setTipoEgreso(e.target.value);setAlert(null);}}>
+            <option>Gastos</option>
+            <option>Mermas</option>
+            <option>Traslado</option>
+            <option>Ventas</option>
+          </select>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Fecha</label>
+          <input className="form-control" type="date" value={fecha} onChange={e=>setFecha(e.target.value)} />
+        </div>
+      </div>
+
+      {/* GASTOS */}
+      {tipoEgreso === 'Gastos' && <>
+        <div className="form-grid mb-16">
+          <div className="form-group">
+            <label className="form-label">Labor / Trabajo</label>
+            <div className="flex gap-8">
+              <select className="form-control" style={{flex:1}} value={labor} onChange={e=>setLabor(e.target.value)}>
+                <option value="">— Seleccionar —</option>
+                {state.labores.map(l=><option key={l}>{l}</option>)}
+              </select>
+              <button className="btn btn-secondary btn-sm" onClick={()=>openModal('labor')}>+ Nueva</button>
+            </div>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Temporada</label>
+            <div className="flex gap-8">
+              <select className="form-control" style={{flex:1}} value={temporada} onChange={e=>setTemporada(e.target.value)}>
+                <option value="">— Seleccionar —</option>
+                {state.temporadas.map(t=><option key={t}>{t}</option>)}
+              </select>
+              <button className="btn btn-secondary btn-sm" onClick={()=>openModal('temporada')}>+ Nueva</button>
+            </div>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Ejecutante</label>
+            <select className="form-control" value={ejecutanteTipo} onChange={e=>{setEjecutanteTipo(e.target.value);setEjecutante('');}}>
+              <option>Trabajo Interno</option>
+              <option>Prestador de Servicio</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">{ejecutanteTipo === 'Trabajo Interno' ? 'Trabajador' : 'Prestador'}</label>
+            <div className="flex gap-8">
+              <select className="form-control" style={{flex:1}} value={ejecutante} onChange={e=>setEjecutante(e.target.value)}>
+                <option value="">— Seleccionar —</option>
+                {listEjecutantes.map(w=><option key={w.id} value={w.id}>{w.nombre}</option>)}
+              </select>
+              <button className="btn btn-secondary btn-sm" onClick={()=>openModal('ejecutante')}>+ Nuevo</button>
+            </div>
+          </div>
+          {ejecutanteTipo === 'Prestador de Servicio' && (
+            <div className="form-group">
+              <label className="form-label">Costo por hectárea ($)</label>
+              <input className="form-control" type="number" min="0" value={costoPorHa} onChange={e=>setCostoPorHa(e.target.value)} placeholder="$0" />
+            </div>
+          )}
+        </div>
+
+        <div className="form-group mb-16">
+          <label className="form-label" style={{marginBottom:8}}>Potreros (seleccione uno o más)</label>
+          <div className="checkbox-group">
+            {state.potreros.map(pt => (
+              <div key={pt.id} className={`checkbox-pill ${potreros.includes(pt.id)?'selected':''}`} onClick={()=>togglePotrero(pt.id)}>
+                {potreros.includes(pt.id) ? '✓ ' : ''}{pt.nombre}
+              </div>
+            ))}
+          </div>
+          <button className="btn btn-secondary btn-sm" style={{marginTop:8}} onClick={()=>openModal('potrero')}>+ Nuevo potrero</button>
+        </div>
+
+        <div className="form-group mb-16">
+          <label className="form-label">Comentarios</label>
+          <textarea className="form-control" rows="2" value={comentarios} onChange={e=>setComentarios(e.target.value)} placeholder="Observaciones opcionales..." />
+        </div>
+      </>}
+
+      {/* MERMAS */}
+      {tipoEgreso === 'Mermas' && (
+        <div className="form-grid mb-16">
+          <div className="form-group">
+            <label className="form-label">Bodega</label>
+            <select className="form-control" value={bodega} onChange={e=>setBodega(e.target.value)}>
+              <option value="">— Seleccionar —</option>
+              {BODEGAS.map(b=><option key={b}>{b}</option>)}
+            </select>
+          </div>
+          <div className="form-group form-col-full">
+            <label className="form-label">Comentarios</label>
+            <textarea className="form-control" rows="2" value={comentarios} onChange={e=>setComentarios(e.target.value)} placeholder="Motivo de la merma..." />
+          </div>
+        </div>
+      )}
+
+      {/* TRASLADO */}
+      {tipoEgreso === 'Traslado' && (
+        <div className="form-grid mb-16">
+          <div className="form-group">
+            <label className="form-label">Bodega origen</label>
+            <select className="form-control" value={bodegaOrigen} onChange={e=>setBodegaOrigen(e.target.value)}>
+              <option value="">— Seleccionar —</option>
+              {BODEGAS.map(b=><option key={b}>{b}</option>)}
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Bodega destino</label>
+            <select className="form-control" value={bodegaDestino} onChange={e=>setBodegaDestino(e.target.value)}>
+              <option value="">— Seleccionar —</option>
+              {BODEGAS.map(b=><option key={b}>{b}</option>)}
+            </select>
+          </div>
+          <div className="form-group form-col-full">
+            <label className="form-label">Comentarios</label>
+            <textarea className="form-control" rows="2" value={comentarios} onChange={e=>setComentarios(e.target.value)} />
+          </div>
+        </div>
+      )}
+
+      {/* VENTAS */}
+      {tipoEgreso === 'Ventas' && (
+        <div className="form-grid mb-16">
+          <div className="form-group">
+            <label className="form-label">Bodega origen</label>
+            <select className="form-control" value={bodega} onChange={e=>setBodega(e.target.value)}>
+              <option value="">— Seleccionar —</option>
+              {BODEGAS.map(b=><option key={b}>{b}</option>)}
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Cliente</label>
+            <div className="flex gap-8">
+              <select className="form-control" style={{flex:1}} value={cliente} onChange={e=>setCliente(e.target.value)}>
+                <option value="">— Seleccionar —</option>
+                {state.clientes.map(c=><option key={c.id} value={c.id}>{c.nombre}</option>)}
+              </select>
+              <button className="btn btn-secondary btn-sm" onClick={()=>openModal('cliente')}>+ Nuevo</button>
+            </div>
+          </div>
+          <div className="form-group form-col-full">
+            <label className="form-label">Comentarios</label>
+            <textarea className="form-control" rows="2" value={comentarios} onChange={e=>setComentarios(e.target.value)} />
+          </div>
+        </div>
+      )}
+
+      <hr className="divider" />
+      <p className="section-title">Productos</p>
+      <ProductoSelector
+        productos={state.productos}
+        items={productItems}
+        onChange={setProductItems}
+        showPrecio={tipoEgreso==='Ventas'}
+        showHectareas={tipoEgreso==='Gastos'}
+      />
+
+      <div style={{marginTop:20, display:'flex', justifyContent:'flex-end'}}>
+        <button className="btn btn-primary" onClick={save}>Registrar egreso</button>
+      </div>
+
+      {/* Quick Add Modals */}
+      {modals.labor && <Modal title="Nueva labor" onClose={()=>closeModal('labor')}>
+        <QuickAdd label="labor" onAdd={v=>{dispatch({type:'ADD_LABOR',payload:v});closeModal('labor');}} />
+        <div style={{marginTop:12}}>
+          {state.labores.map(l=><div key={l} style={{padding:'4px 0',fontSize:13,borderBottom:'1px solid var(--border)'}}>{l}</div>)}
+        </div>
+      </Modal>}
+
+      {modals.temporada && <Modal title="Nueva temporada" onClose={()=>closeModal('temporada')}>
+        <QuickAdd label="temporada" onAdd={v=>{dispatch({type:'ADD_TEMPORADA',payload:v});closeModal('temporada');}} />
+        <div style={{marginTop:12}}>
+          {state.temporadas.map(t=><div key={t} style={{padding:'4px 0',fontSize:13,borderBottom:'1px solid var(--border)'}}>{t}</div>)}
+        </div>
+      </Modal>}
+
+      {modals.ejecutante && <Modal title={`Nuevo ${ejecutanteTipo==='Trabajo Interno'?'trabajador':'prestador'}`} onClose={()=>closeModal('ejecutante')}>
+        <QuickAdd label="nombre" onAdd={v=>{
+          dispatch({type: dispatchKey, payload:{id: genId(), nombre:v}});
+          closeModal('ejecutante');
+        }} />
+        <div style={{marginTop:12}}>
+          {listEjecutantes.map(w=><div key={w.id} style={{padding:'4px 0',fontSize:13,borderBottom:'1px solid var(--border)'}}>{w.nombre}</div>)}
+        </div>
+      </Modal>}
+
+      {modals.potrero && <Modal title="Nuevo potrero" onClose={()=>closeModal('potrero')}>
+        <QuickAdd label="potrero" onAdd={v=>{dispatch({type:'ADD_POTRERO',payload:{id:genId(),nombre:v}});closeModal('potrero');}} />
+        <div style={{marginTop:12}}>
+          {state.potreros.map(p=><div key={p.id} style={{padding:'4px 0',fontSize:13,borderBottom:'1px solid var(--border)'}}>{p.nombre}</div>)}
+        </div>
+      </Modal>}
+
+      {modals.cliente && <Modal title="Nuevo cliente" onClose={()=>closeModal('cliente')}>
+        <QuickAdd label="cliente" onAdd={v=>{dispatch({type:'ADD_CLIENTE',payload:{id:genId(),nombre:v}});closeModal('cliente');}} />
+        <div style={{marginTop:12}}>
+          {state.clientes.map(c=><div key={c.id} style={{padding:'4px 0',fontSize:13,borderBottom:'1px solid var(--border)'}}>{c.nombre}</div>)}
+        </div>
+      </Modal>}
+    </div>
+  );
+}
+
+// ─── MOVIMIENTOS LIST ─────────────────────────────────────────────────────────
+function MovimientosList({ state }) {
+  const [tab, setTab] = useState('ingresos');
+  const [filterTipo, setFilterTipo] = useState('');
+  const [filterFechaD, setFilterFechaD] = useState('');
+  const [filterFechaH, setFilterFechaH] = useState('');
+
+  const getProvNombre = id => state.proveedores.find(p=>p.id===id)?.nombre || id;
+  const getClienteNombre = id => state.clientes.find(c=>c.id===id)?.nombre || id;
+  const getProdNombre = id => state.productos.find(p=>p.id===id)?.nombre || id;
+  const getProdUnidad = id => state.productos.find(p=>p.id===id)?.unidad || '';
+  const getPotreroNombres = ids => (ids||[]).map(id=>state.potreros.find(p=>p.id===id)?.nombre||id).join(', ');
+  const getEjecutante = (tipo, id) => {
+    if (tipo==='Trabajo Interno') return state.trabajadores.find(w=>w.id===id)?.nombre || id;
+    return state.prestadores.find(p=>p.id===id)?.nombre || id;
+  };
+
+  const exportExcel = () => {
+    const data = tab==='ingresos' ? state.ingresos : state.egresos;
+    const rows = [];
+    data.forEach(mov => {
+      mov.productos.forEach(item => {
+        const base = tab==='ingresos' ? {
+          Tipo: mov.tipo, Fecha: mov.fecha, Serial: mov.serial||mov.factura||'',
+          BodegaDestino: mov.bodegaDestino, BodegaOrigen: mov.bodegaOrigen||'',
+          Proveedor: getProvNombre(mov.proveedor),
+          Producto: getProdNombre(item.productoId), Unidad: getProdUnidad(item.productoId),
+          Cantidad: item.cantidad, PrecioUnitario: item.precio,
+          Total: (Number(item.cantidad)||0)*(Number(item.precio)||0)
+        } : {
+          Tipo: mov.tipo, Fecha: mov.fecha, Labor: mov.labor||'', Temporada: mov.temporada||'',
+          Ejecutante: getEjecutante(mov.ejecutanteTipo, mov.ejecutante),
+          Potreros: getPotreroNombres(mov.potreros),
+          BodegaOrigen: mov.bodegaOrigen||mov.bodega||'', BodegaDestino: mov.bodegaDestino||'',
+          Cliente: getClienteNombre(mov.cliente), Comentarios: mov.comentarios,
+          Producto: getProdNombre(item.productoId), Unidad: getProdUnidad(item.productoId),
+          Cantidad: item.cantidad, PrecioUnitario: item.precio||'',
+          Hectareas: item.hectareas||'',
+          Total: (Number(item.cantidad)||0)*(Number(item.precio)||0)
+        };
+        rows.push(base);
+      });
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, tab==='ingresos'?'Ingresos':'Egresos');
+    XLSX.writeFile(wb, `${tab}_${new Date().toISOString().slice(0,10)}.xlsx`);
+  };
+
+  const movs = (tab==='ingresos' ? [...state.ingresos] : [...state.egresos])
+    .filter(m => !filterTipo || m.tipo===filterTipo)
+    .filter(m => !filterFechaD || m.fecha>=filterFechaD)
+    .filter(m => !filterFechaH || m.fecha<=filterFechaH)
+    .sort((a,b)=>b.fecha.localeCompare(a.fecha));
+
+  return (
+    <div>
+      <div className="tabs">
+        <div className={`tab ${tab==='ingresos'?'active':''}`} onClick={()=>setTab('ingresos')}>Ingresos</div>
+        <div className={`tab ${tab==='egresos'?'active':''}`} onClick={()=>setTab('egresos')}>Egresos</div>
+        <div style={{marginLeft:'auto',display:'flex',alignItems:'center',gap:8,paddingBottom:2}}>
+          <button className="btn btn-secondary btn-sm" onClick={exportExcel}>⬇ Excel</button>
+        </div>
+      </div>
+
+      <div className="flex gap-8 mb-16">
+        <select className="form-control" style={{width:160}} value={filterTipo} onChange={e=>setFilterTipo(e.target.value)}>
+          <option value="">Todos los tipos</option>
+          {tab==='ingresos' ? <><option>Compra</option><option>Traslado</option></> :
+           <><option>Gastos</option><option>Mermas</option><option>Traslado</option><option>Ventas</option></>}
+        </select>
+        <input className="form-control" type="date" style={{width:150}} value={filterFechaD} onChange={e=>setFilterFechaD(e.target.value)} />
+        <span style={{display:'flex',alignItems:'center',color:'var(--text-muted)',fontSize:12}}>al</span>
+        <input className="form-control" type="date" style={{width:150}} value={filterFechaH} onChange={e=>setFilterFechaH(e.target.value)} />
+        {(filterTipo||filterFechaD||filterFechaH) && <button className="btn btn-secondary btn-sm" onClick={()=>{setFilterTipo('');setFilterFechaD('');setFilterFechaH('');}}>✕ Limpiar</button>}
+      </div>
+
+      {movs.length === 0 ? (
+        <div className="empty-state"><div className="empty-icon">📋</div><p>No hay movimientos registrados aún</p></div>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Referencia</th>
+                {tab==='ingresos' && <><th>Bodega Destino</th><th>Proveedor/Origen</th></>}
+                {tab==='egresos' && <><th>Bodega/Detalle</th><th>Adicional</th></>}
+                <th>Productos</th>
+                <th style={{textAlign:'right'}}>Total $</th>
+              </tr>
+            </thead>
+            <tbody>
+              {movs.map(mov => {
+                const totalMov = (mov.productos||[]).reduce((s,i)=>(s + (Number(i.cantidad)||0)*(Number(i.precio)||0)),0);
+                return (
+                  <tr key={mov.id}>
+                    <td><span className="text-mono" style={{fontSize:12}}>{mov.fecha}</span></td>
+                    <td>
+                      <span className={`badge ${mov.tipo==='Compra'||mov.tipo==='Ventas'?'badge-green':mov.tipo==='Traslado'?'badge-blue':mov.tipo==='Gastos'?'badge-amber':'badge-red'}`}>
+                        {mov.tipo}
+                      </span>
+                    </td>
+                    <td><span className="text-mono" style={{fontSize:11,color:'var(--text-muted)'}}>{mov.serial||mov.factura||'—'}</span></td>
+                    {tab==='ingresos' && <>
+                      <td>{mov.bodegaDestino}</td>
+                      <td>{mov.tipo==='Compra' ? getProvNombre(mov.proveedor) : mov.bodegaOrigen}</td>
+                    </>}
+                    {tab==='egresos' && <>
+                      <td>{mov.bodegaOrigen||mov.bodega||mov.bodegaDestino||'—'}</td>
+                      <td style={{fontSize:12,color:'var(--text-muted)'}}>
+                        {mov.tipo==='Gastos' && `${mov.labor||''} | ${getEjecutante(mov.ejecutanteTipo,mov.ejecutante)}`}
+                        {mov.tipo==='Ventas' && getClienteNombre(mov.cliente)}
+                        {mov.tipo==='Traslado' && `→ ${mov.bodegaDestino}`}
+                        {mov.tipo==='Mermas' && (mov.comentarios||'—')}
+                      </td>
+                    </>}
+                    <td>
+                      {(mov.productos||[]).map(item=>(
+                        <div key={item.id} style={{fontSize:12,color:'var(--text-muted)'}}>
+                          {getProdNombre(item.productoId)}: <strong>{fmt(item.cantidad)} {getProdUnidad(item.productoId)}</strong>
+                        </div>
+                      ))}
+                    </td>
+                    <td style={{textAlign:'right', fontFamily:'var(--font-mono)', fontSize:12}}>
+                      {totalMov > 0 ? fmtCLP(totalMov) : '—'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={tab==='ingresos'?6:6} style={{textAlign:'right',fontWeight:500,fontSize:12,color:'var(--text-muted)',paddingTop:12}}>Total registros: {movs.length}</td>
+                <td style={{textAlign:'right',fontFamily:'var(--font-mono)',fontWeight:500,paddingTop:12}}>
+                  {fmtCLP(movs.reduce((s,m)=>(s + (m.productos||[]).reduce((ss,i)=>(ss+(Number(i.cantidad)||0)*(Number(i.precio)||0)),0)),0))}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── STOCK VIEW ───────────────────────────────────────────────────────────────
+function StockView({ state, dispatch }) {
+  const stock = calcStock(state);
+  const [showModal, setShowModal] = useState(false);
+  const [editProd, setEditProd] = useState(null);
+  const [form, setForm] = useState({ nombre:'', unidad:'', categoria:'' });
+  const [filterBodega, setFilterBodega] = useState('');
+
+  const exportExcel = () => {
+    const rows = [];
+    state.productos.forEach(p => {
+      const s = stock[p.id] || {};
+      BODEGAS.forEach(b => {
+        rows.push({ Producto: p.nombre, Unidad: p.unidad, Categoria: p.categoria, Bodega: b, Stock: s[b]||0 });
+      });
+      rows.push({ Producto: p.nombre, Unidad: p.unidad, Categoria: p.categoria, Bodega: 'TOTAL', Stock: BODEGAS.reduce((s2,b)=>(s2+(s[b]||0)),0) });
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Stock');
+    XLSX.writeFile(wb, `stock_${new Date().toISOString().slice(0,10)}.xlsx`);
+  };
+
+  const openEdit = (p) => { setEditProd(p); setForm({nombre:p.nombre,unidad:p.unidad,categoria:p.categoria||''}); setShowModal(true); };
+  const openNew = () => { setEditProd(null); setForm({nombre:'',unidad:'',categoria:''}); setShowModal(true); };
+
+  const saveModal = () => {
+    if (!form.nombre || !form.unidad) return;
+    if (editProd) {
+      dispatch({type:'UPDATE_PRODUCTO', payload:{...editProd,...form}});
+    } else {
+      dispatch({type:'ADD_PRODUCTO', payload:{id:'P'+genId(), ...form}});
+    }
+    setShowModal(false);
+  };
+
+  return (
+    <div>
+      <div className="flex gap-8 mb-16">
+        <select className="form-control" style={{width:200}} value={filterBodega} onChange={e=>setFilterBodega(e.target.value)}>
+          <option value="">Todas las bodegas</option>
+          {BODEGAS.map(b=><option key={b}>{b}</option>)}
+        </select>
+        <button className="btn btn-secondary" style={{marginLeft:'auto'}} onClick={exportExcel}>⬇ Exportar Excel</button>
+        <button className="btn btn-primary" onClick={openNew}>+ Nuevo producto</button>
+      </div>
+
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Producto</th>
+              <th>Categoría</th>
+              <th>Unidad</th>
+              {(filterBodega ? [filterBodega] : BODEGAS).map(b=><th key={b} style={{textAlign:'right'}}>{b}</th>)}
+              <th style={{textAlign:'right'}}>Total</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {state.productos.map(p => {
+              const s = stock[p.id] || {};
+              const bodegas = filterBodega ? [filterBodega] : BODEGAS;
+              const total = bodegas.reduce((acc,b)=>(acc+(s[b]||0)),0);
+              const pct = Math.min(100, total > 0 ? 100 : 0);
+              const statusClass = total <= 0 ? 'badge-red' : total < 10 ? 'badge-amber' : 'badge-green';
+              const statusLabel = total <= 0 ? 'Sin stock' : total < 10 ? 'Bajo' : 'OK';
+              return (
+                <tr key={p.id}>
+                  <td><span className="text-mono" style={{fontSize:11,color:'var(--text-muted)'}}>{p.id}</span></td>
+                  <td style={{fontWeight:500}}>{p.nombre}</td>
+                  <td><span className="badge badge-gray">{p.categoria||'—'}</span></td>
+                  <td>{p.unidad}</td>
+                  {bodegas.map(b=>(
+                    <td key={b} style={{textAlign:'right', fontFamily:'var(--font-mono)', fontSize:12}}>
+                      {fmt(s[b]||0)}
+                    </td>
+                  ))}
+                  <td style={{textAlign:'right', fontFamily:'var(--font-mono)', fontSize:13, fontWeight:500}}>{fmt(total)}</td>
+                  <td><span className={`badge ${statusClass}`}>{statusLabel}</span></td>
+                  <td><button className="btn btn-secondary btn-sm btn-icon" onClick={()=>openEdit(p)}>✎</button></td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={4} style={{fontWeight:500,fontSize:12,color:'var(--text-muted)',paddingTop:12}}>Total productos: {state.productos.length}</td>
+              {(filterBodega ? [filterBodega] : BODEGAS).map(b => (
+                <td key={b} style={{textAlign:'right',fontFamily:'var(--font-mono)',fontWeight:500,paddingTop:12}}>
+                  {fmt(state.productos.reduce((acc,p)=>(acc+(stock[p.id]?.[b]||0)),0))}
+                </td>
+              ))}
+              <td colSpan={3}></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      {showModal && (
+        <Modal title={editProd ? 'Editar producto' : 'Nuevo producto'} onClose={()=>setShowModal(false)}
+          footer={<>
+            <button className="btn btn-secondary btn-sm" onClick={()=>setShowModal(false)}>Cancelar</button>
+            <button className="btn btn-primary btn-sm" onClick={saveModal}>Guardar</button>
+          </>}>
+          <div style={{display:'flex',flexDirection:'column',gap:12}}>
+            <div className="form-group">
+              <label className="form-label">Nombre del producto *</label>
+              <input className="form-control" value={form.nombre} onChange={e=>setForm(f=>({...f,nombre:e.target.value}))} autoFocus />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Unidad de medida *</label>
+              <select className="form-control" value={form.unidad} onChange={e=>setForm(f=>({...f,unidad:e.target.value}))}>
+                <option value="">— Seleccionar —</option>
+                {['Kg','Lt','Saco','Unidad','Caja','Ton'].map(u=><option key={u}>{u}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Categoría</label>
+              <select className="form-control" value={form.categoria} onChange={e=>setForm(f=>({...f,categoria:e.target.value}))}>
+                <option value="">— Seleccionar —</option>
+                {['Fertilizante','Fitosanitario','Semilla','Herramienta','Otro'].map(c=><option key={c}>{c}</option>)}
+              </select>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ─── MAESTROS VIEW ────────────────────────────────────────────────────────────
+function MaestrosView({ state, dispatch }) {
+  const [tab, setTab] = useState('proveedores');
+  const [newVal, setNewVal] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [editVal, setEditVal] = useState('');
+
+  const configs = {
+    proveedores: { label:'Proveedores', items:state.proveedores, addType:'ADD_PROVEEDOR', editType:'UPDATE_PROVEEDOR', delType:'DEL_PROVEEDOR', nameField:'nombre' },
+    clientes: { label:'Clientes', items:state.clientes, addType:'ADD_CLIENTE', editType:'UPDATE_CLIENTE', delType:'DEL_CLIENTE', nameField:'nombre' },
+    trabajadores: { label:'Trabajadores', items:state.trabajadores, addType:'ADD_TRABAJADOR', editType:'UPDATE_TRABAJADOR', delType:'DEL_TRABAJADOR', nameField:'nombre' },
+    prestadores: { label:'Prestadores de Servicio', items:state.prestadores, addType:'ADD_PRESTADOR', editType:'UPDATE_PRESTADOR', delType:'DEL_PRESTADOR', nameField:'nombre' },
+    potreros: { label:'Potreros', items:state.potreros, addType:'ADD_POTRERO', editType:'UPDATE_POTRERO', delType:'DEL_POTRERO', nameField:'nombre' },
+  };
+
+  const cfg = configs[tab];
+
+  const add = () => {
+    if (!newVal.trim()) return;
+    dispatch({type:cfg.addType, payload:{id:genId(), nombre:newVal.trim()}});
+    setNewVal('');
+  };
+
+  const saveEdit = (item) => {
+    if (!editVal.trim()) return;
+    dispatch({type:cfg.editType, payload:{...item, nombre:editVal.trim()}});
+    setEditing(null);
+  };
+
+  return (
+    <div>
+      <div className="tabs">
+        {Object.entries(configs).map(([k,c])=>(
+          <div key={k} className={`tab ${tab===k?'active':''}`} onClick={()=>setTab(k)}>{c.label}</div>
+        ))}
+      </div>
+
+      <div className="card" style={{maxWidth:600}}>
+        <div className="card-body">
+          <div className="flex gap-8 mb-16">
+            <input className="form-control" style={{flex:1}} placeholder={`Nuevo/a ${cfg.label.toLowerCase()}...`}
+              value={newVal} onChange={e=>setNewVal(e.target.value)}
+              onKeyDown={e=>e.key==='Enter'&&add()} />
+            <button className="btn btn-primary" onClick={add}>+ Agregar</button>
+          </div>
+
+          {cfg.items.length === 0 ? (
+            <p style={{color:'var(--text-muted)',fontSize:13,textAlign:'center',padding:'20px 0'}}>Sin registros aún</p>
+          ) : cfg.items.map(item => (
+            <div key={item.id} style={{display:'flex',alignItems:'center',gap:8,padding:'8px 0',borderBottom:'1px solid var(--border)'}}>
+              {editing === item.id ? (
+                <>
+                  <input className="form-control" style={{flex:1}} value={editVal} onChange={e=>setEditVal(e.target.value)}
+                    onKeyDown={e=>{ if(e.key==='Enter') saveEdit(item); if(e.key==='Escape') setEditing(null); }} autoFocus />
+                  <button className="btn btn-primary btn-sm" onClick={()=>saveEdit(item)}>✓</button>
+                  <button className="btn btn-secondary btn-sm" onClick={()=>setEditing(null)}>✕</button>
+                </>
+              ) : (
+                <>
+                  <span style={{flex:1,fontSize:13}}>{item.nombre}</span>
+                  <button className="btn btn-secondary btn-sm btn-icon" onClick={()=>{setEditing(item.id);setEditVal(item.nombre);}}>✎</button>
+                  <button className="btn btn-danger btn-sm btn-icon" onClick={()=>dispatch({type:cfg.delType,payload:item.id})}>✕</button>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── DASHBOARD ────────────────────────────────────────────────────────────────
+function Dashboard({ state }) {
+  const stock = calcStock(state);
+  const sinStock = state.productos.filter(p => BODEGAS.reduce((t,b)=>(t+(stock[p.id]?.[b]||0)),0) <= 0).length;
+  const totalIngresos = state.ingresos.reduce((s,m)=>(s+(m.productos||[]).reduce((ss,i)=>(ss+(Number(i.cantidad)||0)*(Number(i.precio)||0)),0)),0);
+  const totalEgresos = state.egresos.filter(m=>m.tipo==='Ventas').reduce((s,m)=>(s+(m.productos||[]).reduce((ss,i)=>(ss+(Number(i.cantidad)||0)*(Number(i.precio)||0)),0)),0);
+
+  const recientes = [...state.ingresos.map(m=>({...m,_cat:'ingreso'})),...state.egresos.map(m=>({...m,_cat:'egreso'}))]
+    .sort((a,b)=>b.fecha.localeCompare(a.fecha)).slice(0,8);
+
+  return (
+    <div>
+      <div className="stats-row">
+        <div className="stat-card">
+          <div className="stat-label">Productos</div>
+          <div className="stat-value">{state.productos.length}</div>
+          <div className="stat-sub">{sinStock} sin stock</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Ingresos registrados</div>
+          <div className="stat-value">{state.ingresos.length}</div>
+          <div className="stat-sub">{fmtCLP(totalIngresos)} total</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Egresos registrados</div>
+          <div className="stat-value">{state.egresos.length}</div>
+          <div className="stat-sub">{fmtCLP(totalEgresos)} ventas</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Bodegas activas</div>
+          <div className="stat-value">{BODEGAS.length}</div>
+          <div className="stat-sub">Configuradas</div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-header">
+          <h3>Movimientos recientes</h3>
+        </div>
+        <div>
+          {recientes.length === 0 ? (
+            <div className="empty-state"><div className="empty-icon">📊</div><p>Sin movimientos registrados</p></div>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Categoría</th>
+                  <th>Tipo</th>
+                  <th>Detalle</th>
+                  <th style={{textAlign:'right'}}>Total $</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recientes.map(mov => {
+                  const total = (mov.productos||[]).reduce((s,i)=>(s+(Number(i.cantidad)||0)*(Number(i.precio)||0)),0);
+                  return (
+                    <tr key={mov.id}>
+                      <td><span className="text-mono" style={{fontSize:11}}>{mov.fecha}</span></td>
+                      <td><span className={`badge ${mov._cat==='ingreso'?'badge-green':'badge-amber'}`}>{mov._cat}</span></td>
+                      <td>{mov.tipo}</td>
+                      <td style={{fontSize:12,color:'var(--text-muted)'}}>{mov.serial||mov.factura||mov.bodegaDestino||mov.bodega||''}</td>
+                      <td style={{textAlign:'right',fontFamily:'var(--font-mono)',fontSize:12}}>{total>0?fmtCLP(total):'—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── REDUCER ──────────────────────────────────────────────────────────────────
+function reducer(state, action) {
+  let next;
+  switch(action.type) {
+    case 'ADD_INGRESO':
+      next = {...state, ingresos:[...state.ingresos,action.payload], nextSerial: state.nextSerial+1};
+      break;
+    case 'ADD_EGRESO':
+      next = {...state, egresos:[...state.egresos,action.payload]};
+      break;
+    case 'ADD_PRODUCTO':
+      next = {...state, productos:[...state.productos,action.payload]};
+      break;
+    case 'UPDATE_PRODUCTO':
+      next = {...state, productos:state.productos.map(p=>p.id===action.payload.id?action.payload:p)};
+      break;
+    case 'ADD_PROVEEDOR':
+      next = {...state, proveedores:[...state.proveedores,action.payload]};
+      break;
+    case 'UPDATE_PROVEEDOR':
+      next = {...state, proveedores:state.proveedores.map(p=>p.id===action.payload.id?action.payload:p)};
+      break;
+    case 'DEL_PROVEEDOR':
+      next = {...state, proveedores:state.proveedores.filter(p=>p.id!==action.payload)};
+      break;
+    case 'ADD_CLIENTE':
+      next = {...state, clientes:[...state.clientes,action.payload]};
+      break;
+    case 'UPDATE_CLIENTE':
+      next = {...state, clientes:state.clientes.map(c=>c.id===action.payload.id?action.payload:c)};
+      break;
+    case 'DEL_CLIENTE':
+      next = {...state, clientes:state.clientes.filter(c=>c.id!==action.payload)};
+      break;
+    case 'ADD_TRABAJADOR':
+      next = {...state, trabajadores:[...state.trabajadores,action.payload]};
+      break;
+    case 'UPDATE_TRABAJADOR':
+      next = {...state, trabajadores:state.trabajadores.map(w=>w.id===action.payload.id?action.payload:w)};
+      break;
+    case 'DEL_TRABAJADOR':
+      next = {...state, trabajadores:state.trabajadores.filter(w=>w.id!==action.payload)};
+      break;
+    case 'ADD_PRESTADOR':
+      next = {...state, prestadores:[...state.prestadores,action.payload]};
+      break;
+    case 'UPDATE_PRESTADOR':
+      next = {...state, prestadores:state.prestadores.map(p=>p.id===action.payload.id?action.payload:p)};
+      break;
+    case 'DEL_PRESTADOR':
+      next = {...state, prestadores:state.prestadores.filter(p=>p.id!==action.payload)};
+      break;
+    case 'ADD_POTRERO':
+      next = {...state, potreros:[...state.potreros,action.payload]};
+      break;
+    case 'UPDATE_POTRERO':
+      next = {...state, potreros:state.potreros.map(p=>p.id===action.payload.id?action.payload:p)};
+      break;
+    case 'DEL_POTRERO':
+      next = {...state, potreros:state.potreros.filter(p=>p.id!==action.payload)};
+      break;
+    case 'ADD_LABOR':
+      if (state.labores.includes(action.payload)) return state;
+      next = {...state, labores:[...state.labores,action.payload]};
+      break;
+    case 'ADD_TEMPORADA':
+      if (state.temporadas.includes(action.payload)) return state;
+      next = {...state, temporadas:[...state.temporadas,action.payload].sort()};
+      break;
+    default: return state;
+  }
+  localStorage.setItem('agroInventario_v2', JSON.stringify(next));
+  return next;
+}
+
+// ─── APP ──────────────────────────────────────────────────────────────────────
+function App() {
+  const [state, dispatch] = React.useReducer(reducer, null, initState);
+  const [page, setPage] = useState('dashboard');
+
+  const pages = {
+    dashboard:   { label:'Resumen', icon:'⊞', section:'main' },
+    ingreso:     { label:'Nuevo Ingreso', icon:'↑', section:'movimientos' },
+    egreso:      { label:'Nuevo Egreso', icon:'↓', section:'movimientos' },
+    movimientos: { label:'Ver Movimientos', icon:'≡', section:'movimientos' },
+    stock:       { label:'Stock', icon:'◫', section:'inventario' },
+    maestros:    { label:'Maestros', icon:'☰', section:'inventario' },
+  };
+
+  const titles = {
+    dashboard:'Resumen General', ingreso:'Registrar Ingreso', egreso:'Registrar Egreso',
+    movimientos:'Historial de Movimientos', stock:'Control de Stock', maestros:'Datos Maestros'
+  };
+
+  const sections = {
+    main: ['dashboard'],
+    movimientos: ['ingreso','egreso','movimientos'],
+    inventario: ['stock','maestros'],
+  };
+  const sectionLabels = { main:'Inicio', movimientos:'Movimientos', inventario:'Inventario' };
+
+  return (
+    <>
+      <div className="sidebar">
+        <div className="sidebar-logo">
+          <h1>AgroInventario</h1>
+          <p>CONTROL DE BODEGAS</p>
+        </div>
+        {Object.entries(sections).map(([sec, keys]) => (
+          <div key={sec} className="sidebar-section">
+            <div className="sidebar-section-label">{sectionLabels[sec]}</div>
+            {keys.map(k => (
+              <div key={k} className={`nav-item ${page===k?'active':''}`} onClick={()=>setPage(k)}>
+                <span className="nav-icon">{pages[k].icon}</span>
+                {pages[k].label}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <div className="main">
+        <div className="topbar">
+          <h2>{titles[page]}</h2>
+          <span style={{fontSize:11,color:'var(--text-muted)',fontFamily:'var(--font-mono)'}}>
+            {new Date().toLocaleDateString('es-CL',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}
+          </span>
+        </div>
+        <div className="page-content">
+          {page === 'dashboard' && <Dashboard state={state} />}
+          {page === 'ingreso' && (
+            <div className="card"><div className="card-header"><h3>Formulario de ingreso</h3></div><div className="card-body">
+              <IngresoForm state={state} dispatch={dispatch} />
+            </div></div>
+          )}
+          {page === 'egreso' && (
+            <div className="card"><div className="card-header"><h3>Formulario de egreso</h3></div><div className="card-body">
+              <EgresoForm state={state} dispatch={dispatch} />
+            </div></div>
+          )}
+          {page === 'movimientos' && (
+            <div className="card"><div className="card-header"><h3>Historial de movimientos</h3></div><div className="card-body">
+              <MovimientosList state={state} />
+            </div></div>
+          )}
+          {page === 'stock' && (
+            <div className="card"><div className="card-header"><h3>Stock actual por bodega</h3></div><div className="card-body">
+              <StockView state={state} dispatch={dispatch} />
+            </div></div>
+          )}
+          {page === 'maestros' && (
+            <div><h3 style={{marginBottom:20,fontFamily:'var(--font-display)'}}>Administración de datos maestros</h3>
+              <MaestrosView state={state} dispatch={dispatch} />
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
